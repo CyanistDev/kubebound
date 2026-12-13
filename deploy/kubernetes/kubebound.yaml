@@ -1,0 +1,157 @@
+# KubeBound install example: one replica with the bundled database on a volume.
+# Works with Pod Security "restricted" and on OpenShift (restricted-v2 SCC; delete the fsGroup line): no fixed user id, read-only root,
+# no capabilities, writable paths only /data (volume) and /tmp (emptyDir). The image's /data is group 0 writable,
+# so the random user id OpenShift assigns (always in group 0) can use it.
+#
+# Before applying:
+#   1. Replace IMAGE with the image: cyanistdev/kubebound:0.1.0 from Docker Hub, or your registry's copy of it
+#      (air-gapped), e.g. registry.example.com/kubebound/kubebound:0.1.0
+#   2. Create the Secret (never put it in this file):
+#        kubectl -n kubebound create secret generic kubebound-env \
+#          --from-literal=ENCRYPTION_KEYS=k1:<base64 of 32 random bytes> \
+#          --from-literal=BOOTSTRAP_ADMIN_PASSWORD=<first admin password>
+#   3. Set BASE_URL below and expose the Service (Ingress, Gateway HTTPRoute or OpenShift Route).
+# For 2+ replicas use PostgreSQL: DB_TYPE=postgresql + DATABASE_URL in the Secret, drop the PVC.
+# Remove: kubectl delete -f kubebound.yaml   (deletes the namespace with its database volume)
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kubebound
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubebound
+  namespace: kubebound
+---
+# What KubeBound may do on the cluster: create app namespaces and the kinds templates may contain
+#, read pods/logs/events for status. Narrow it if your templates need less.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubebound
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list, watch, create, patch, delete]
+  - apiGroups: [""]
+    resources: [configmaps, services, persistentvolumeclaims, serviceaccounts]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # Secrets: no list/watch (KubeBound only reads/writes the ones it applies), so a
+  # compromised KubeBound cannot dump every Secret in the cluster.
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+  # Storage explorer (incl. pods/proxy create/update for uploads): a helper pod per volume, reached through the
+  # API server. KubeBound never execs into app containers.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [create, delete]
+  - apiGroups: [""]
+    resources: [pods/proxy]
+    verbs: [get, create, update]
+  - apiGroups: [""]
+    resources: [persistentvolumes]
+    verbs: [get, list, create, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, replicasets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses, networkpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings]
+    verbs: [get, list, watch, create, update, patch, delete, bind, escalate]
+  # Rancher only: its webhook lets only accounts with "updatepsa" set Pod Security
+  # labels on namespaces (KubeBound labels every namespace it creates; see
+  # POD_SECURITY to turn that off instead).
+  - apiGroups: [management.cattle.io]
+    resources: [projects]
+    verbs: [updatepsa]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubebound
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: kubebound }
+subjects: [{ kind: ServiceAccount, name: kubebound, namespace: kubebound }]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kubebound-data
+  namespace: kubebound
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubebound
+  namespace: kubebound
+spec:
+  replicas: 1                  # bundled database: exactly one replica
+  strategy: { type: Recreate } # the volume is ReadWriteOnce
+  selector: { matchLabels: { app: kubebound } }
+  template:
+    metadata: { labels: { app: kubebound } }
+    spec:
+      serviceAccountName: kubebound
+      # No runAsUser: the image's numeric USER (10001) applies on plain Kubernetes; OpenShift assigns a random id.
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+        fsGroup: 10001                       # OpenShift: DELETE this line (OpenShift sets its own fsGroup)
+        fsGroupChangePolicy: OnRootMismatch  # don't re-own a big volume on every start
+      containers:
+        - name: kubebound
+          image: IMAGE
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef: { name: kubebound-env }
+          env:
+            - { name: BASE_URL, value: "https://kubebound.example.com" }
+          ports: [{ containerPort: 8080, name: http }]
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5 }
+          # Migrations run before the server listens; allow up to 10 minutes on start before liveness applies.
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10, failureThreshold: 60 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: data, persistentVolumeClaim: { claimName: kubebound-data } }
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kubebound
+  namespace: kubebound
+spec:
+  selector: { app: kubebound }
+  ports: [{ port: 80, targetPort: http, name: http }]

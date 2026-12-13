@@ -1,0 +1,12 @@
+# Secrets
+*.env
+*.kubeconfig
+kubeconfig*
+*.key
+*.pem
+# Build output
+/kubebound
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+*.tsbuildinfo

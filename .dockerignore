@@ -1,0 +1,13 @@
+web/node_modules
+web/dist
+**/*.bak*
+deploy/dev/test.env
+.git
+deploy/k8s-test/test.env
+deploy/dev/kube-test.kubeconfig
+deploy/k8s-test/keycloak.env
+# Local test secrets and scratch: never sent to the build (the build needs none of them).
+**/*.env
+**/*kubeconfig*
+tests/env/out
+tests/.last

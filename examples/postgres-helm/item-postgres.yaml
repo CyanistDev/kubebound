@@ -1,0 +1,57 @@
+apiVersion: kubebound.io/v1
+kind: CatalogItem
+metadata:
+  name: postgres-small
+  displayName: PostgreSQL database
+spec:
+  icon: "🐘"
+  category: Databases
+  template: { name: postgres, version: 1 }
+  clusters: [local]
+  approval:
+    approvers: ["ldap:DB-Admins"]
+    when: var.diskSize == "100Gi"     # only big databases need approval
+  form:
+    fields:
+      - variable: namespace
+        kind: random
+        random: { length: 5, prefix: pg-, unique: namespace }
+        showAfterDeploy: true
+        label: Namespace
+
+      - variable: database
+        kind: text
+        label: Database name
+        default: app_db
+        pattern: "^[a-z][a-z0-9_]{2,30}$"
+        patternHelp: "3-31 lowercase letters, digits or _"
+        required: true
+        showAfterDeploy: true
+
+      - variable: password
+        kind: random
+        random: { charset: password, length: 24 }
+        showAfterDeploy: true
+        sensitive: true
+        label: Password for user "app"
+
+      - variable: ram
+        kind: fixed
+        value: 1Gi
+
+      - variable: diskSize
+        kind: radio
+        label: Disk
+        default: 10Gi
+        options:
+          - { label: "10 GB",  value: 10Gi }
+          - { label: "100 GB (needs approval)", value: 100Gi }
+
+      - variable: metrics
+        kind: toggle
+        label: Prometheus metrics
+        default: false
+
+    outputs:
+      - label: Connection
+        value: postgresql://app@postgres-postgresql.${{ app.namespace }}.svc:5432/${{ var.database }}

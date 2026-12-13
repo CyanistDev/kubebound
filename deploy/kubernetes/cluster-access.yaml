@@ -1,0 +1,99 @@
+# KubeBound's access to a cluster it does not run in (or to every cluster, when KubeBound runs in Docker):
+# a service account with the same rights as in kubebound.yaml, and a long-lived token for it.
+# Steps: docs/guide/admin/clusters.md ("Create the service account").
+#
+#   kubectl apply -f cluster-access.yaml
+#
+# Remove the access (KubeBound can then no longer manage apps on this cluster):
+#   kubectl delete -f cluster-access.yaml
+# New token (the old one stops working): kubectl -n kubebound delete secret kubebound-token,
+#   then apply this file again.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kubebound
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubebound
+  namespace: kubebound
+---
+# The token Kubernetes keeps in this Secret does not expire; KubeBound stores it encrypted.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kubebound-token
+  namespace: kubebound
+  annotations:
+    kubernetes.io/service-account.name: kubebound
+type: kubernetes.io/service-account-token
+---
+# Same rules as the ClusterRole in kubebound.yaml (a test keeps them equal). Narrow it if your templates need less.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubebound
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list, watch, create, patch, delete]
+  - apiGroups: [""]
+    resources: [configmaps, services, persistentvolumeclaims, serviceaccounts]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # Secrets: no list/watch (KubeBound only reads/writes the ones it applies), so a
+  # compromised KubeBound cannot dump every Secret in the cluster.
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+  # Storage explorer (incl. pods/proxy create/update for uploads): a helper pod per volume, reached through the
+  # API server. KubeBound never execs into app containers.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [create, delete]
+  - apiGroups: [""]
+    resources: [pods/proxy]
+    verbs: [get, create, update]
+  - apiGroups: [""]
+    resources: [persistentvolumes]
+    verbs: [get, list, create, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, replicasets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses, networkpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings]
+    verbs: [get, list, watch, create, update, patch, delete, bind, escalate]
+  # Rancher only: its webhook lets only accounts with "updatepsa" set Pod Security
+  # labels on namespaces (KubeBound labels every namespace it creates; see
+  # POD_SECURITY to turn that off instead).
+  - apiGroups: [management.cattle.io]
+    resources: [projects]
+    verbs: [updatepsa]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubebound
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: kubebound }
+subjects: [{ kind: ServiceAccount, name: kubebound, namespace: kubebound }]

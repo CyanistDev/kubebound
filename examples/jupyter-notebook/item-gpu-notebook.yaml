@@ -1,0 +1,85 @@
+# Example SKU on the jupyter-notebook template. In the UI this is the form
+# creator; this file is the same data as an export.
+apiVersion: kubebound.io/v1
+kind: CatalogItem
+metadata:
+  name: gpu-notebook
+  displayName: GPU Notebook
+  description: Jupyter notebook with an optional MIG GPU slice.
+spec:
+  template: { name: jupyter-notebook, version: 1 }
+  clusters: [local]
+  icon: "📓"
+  category: Data science
+  # The notebook gets <namespace>.<cluster app domain> (Settings → App URLs).
+  publicUrl: { service: notebook, port: 80 }
+  ttl: { default: 7d, max: 30d, onExpiry: disable }
+  form:
+    fields:
+      # Hidden: generated once per app, checked to be a free namespace name.
+      - variable: namespace
+        kind: random
+        random: { charset: lower-alnum, length: 5, prefix: notebook-, unique: namespace }
+        showAfterDeploy: true
+        label: Namespace
+
+      # Hidden: generated token, shown masked on the app page.
+      - variable: token
+        kind: random
+        random: { charset: hex, length: 32 }
+        showAfterDeploy: true
+        sensitive: true
+        label: Access token
+
+      # Hidden: admin decides the image (pin a real tag in production; "latest" keeps the example working).
+      - variable: image
+        kind: fixed
+        value: quay.io/jupyter/minimal-notebook:latest
+
+      # Hidden: not set → the storageClassName line is left out (cluster default is used).
+      - variable: storageClass
+        kind: unset
+
+      - variable: cpu
+        kind: radio
+        label: CPU
+        group: Size
+        default: "2"
+        options:
+          - { label: "2 cores", value: "2" }
+          - { label: "4 cores", value: "4" }
+
+      - variable: ram
+        kind: dropdown
+        label: Memory
+        group: Size
+        required: true
+        default: 8Gi
+        options:
+          - { label: "8 GB",  value: 8Gi }
+          - { label: "16 GB", value: 16Gi }
+          - { label: "32 GB", value: 32Gi }
+
+      # Option values can be YAML snippets; an empty value removes the ${{ var.gpu? }} line.
+      - variable: gpu
+        kind: dropdown
+        label: GPU
+        group: Size
+        default: ""
+        options:
+          - { label: "No GPU",                 value: "" }
+          - { label: "1 compute, 18 GB VRAM",  value: "nvidia.com/mig-1g.18gb: 1" }
+          - { label: "2 compute, 35 GB VRAM",  value: "nvidia.com/mig-2g.35gb: 1" }
+        showAfterDeploy: true
+
+      - variable: diskSize
+        kind: dropdown
+        label: Home disk
+        default: 20Gi
+        options:
+          - { label: "20 GB",  value: 20Gi }
+          - { label: "100 GB", value: 100Gi }
+
+    outputs:
+      - label: Notebook URL
+        value: ${{ app.url }}

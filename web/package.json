@@ -1,0 +1,43 @@
+{
+  "name": "kubebound-web",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@codemirror/lang-yaml": "6.1.1",
+    "@fontsource-variable/source-serif-4": "5.1.0",
+    "@fontsource/inter": "5.1.0",
+    "@fontsource/jetbrains-mono": "5.1.0",
+    "@mantine/core": "7.13.2",
+    "@mantine/hooks": "7.13.2",
+    "@mantine/notifications": "7.13.2",
+    "@tanstack/react-query": "5.59.0",
+    "@uiw/react-codemirror": "4.23.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-markdown": "9.0.1",
+    "react-router-dom": "6.30.6",
+    "remark-gfm": "4.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.3",
+    "eslint": "9.39.1",
+    "eslint-plugin-react-hooks": "7.0.1",
+    "globals": "16.5.0",
+    "typescript": "5.6.3",
+    "typescript-eslint": "8.47.0",
+    "vite": "5.4.10",
+    "vitest": "2.1.9"
+  }
+}

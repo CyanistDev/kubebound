@@ -1,0 +1,36 @@
+apiVersion: kubebound.io/v1
+kind: CatalogItem
+metadata:
+  name: cronjob
+  displayName: Scheduled job
+  description: Runs a shell command in an image on a schedule.
+spec:
+  template: { name: cronjob, version: 1 }
+  icon: "⏰"
+  category: General
+  form:
+    fields:
+      - variable: namespace
+        kind: random
+        random: { charset: lower-alnum, length: 5, prefix: job-, unique: namespace }
+      - variable: image
+        kind: dropdown
+        label: Image
+        default: busybox:1.37
+        options:
+          - { label: "busybox", value: "busybox:1.37" }
+          - { label: "alpine", value: "alpine:3.22" }
+      - variable: schedule
+        kind: dropdown
+        label: When
+        default: "0 * * * *"
+        options:
+          - { label: "Every 5 minutes", value: "*/5 * * * *" }
+          - { label: "Every hour", value: "0 * * * *" }
+          - { label: "Every night at 02:00", value: "0 2 * * *" }
+      - variable: command
+        kind: text
+        label: Command
+        default: echo hello from KubeBound
+        pattern: "^[^\\n]{1,500}$"
+        patternHelp: one line, up to 500 characters

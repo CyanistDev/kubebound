@@ -1,0 +1,52 @@
+apiVersion: kubebound.io/v1
+kind: CatalogItem
+metadata:
+  name: postgresql
+  displayName: PostgreSQL
+  description: A PostgreSQL database with its own volume and a generated password.
+spec:
+  template: { name: postgresql, version: 1 }
+  icon: "🐘"
+  category: Databases
+  form:
+    fields:
+      - variable: namespace
+        kind: random
+        random: { charset: lower-alnum, length: 5, prefix: pg-, unique: namespace }
+      - variable: password
+        kind: random
+        random: { charset: alnum, length: 24 }
+        showAfterDeploy: true
+        sensitive: true
+        label: Password (user "app")
+      - variable: database
+        kind: text
+        label: Database name
+        default: app
+        pattern: "^[a-z][a-z0-9_]{0,62}$"
+        patternHelp: lowercase letters, digits and _ (start with a letter)
+        showAfterDeploy: true
+      - variable: version
+        kind: dropdown
+        label: Version
+        default: "17"
+        options:
+          - { label: "PostgreSQL 17", value: "17" }
+          - { label: "PostgreSQL 16", value: "16" }
+      - variable: memory
+        kind: dropdown
+        label: Memory
+        default: 512Mi
+        options:
+          - { label: "512 MB", value: 512Mi }
+          - { label: "2 GB", value: 2Gi }
+      - variable: diskSize
+        kind: dropdown
+        label: Disk
+        default: 5Gi
+        options:
+          - { label: "5 GB", value: 5Gi }
+          - { label: "50 GB", value: 50Gi }
+    outputs:
+      - label: Connection (inside the cluster)
+        value: postgresql://app@postgres.${{ app.namespace }}.svc:5432/${{ var.database }}

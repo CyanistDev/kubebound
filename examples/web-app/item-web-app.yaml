@@ -1,0 +1,65 @@
+apiVersion: kubebound.io/v1
+kind: CatalogItem
+metadata:
+  name: web-app
+  displayName: Web application
+  description: An nginx-based web app, optionally reachable from outside.
+spec:
+  icon: "🌐"
+  category: Web
+  template: { name: web-app, version: 1 }
+  clusters: [local]
+  form:
+    fields:
+      - variable: namespace
+        kind: random
+        random: { charset: lower-alnum, length: 5, prefix: web-, unique: namespace }
+
+      - variable: image
+        kind: dropdown
+        label: Image
+        required: true
+        default: "nginxinc/nginx-unprivileged:1.28-alpine"
+        options:
+          - { label: "nginx (stable)", value: "nginxinc/nginx-unprivileged:1.28-alpine" }
+          - { label: "nginx (mainline)", value: "nginxinc/nginx-unprivileged:1.29-alpine" }
+
+      - variable: replicas
+        kind: number
+        label: Copies
+        default: 1
+        min: 1
+        max: 5
+
+      # Multi-select → a list; the template loops over it.
+      - variable: ports
+        kind: checkboxes
+        label: Ports
+        default: ["8080"]
+        options:
+          - { label: "HTTP (8080)", value: "8080" }
+          - { label: "Metrics (9113)", value: "9113" }
+
+      - variable: features
+        kind: multiselect
+        label: Feature flags
+        options:
+          - { label: "Dark mode", value: dark-mode }
+          - { label: "Beta API",  value: beta-api }
+
+      # Toggle drives the "if var.public" block.
+      - variable: public
+        kind: toggle
+        label: Reachable from outside
+        default: false
+
+      # Only shown when public is on; showIf may use fields above it.
+      - variable: hostname
+        kind: text
+        label: Host name
+        help: "Becomes <name>.apps.example.com"
+        pattern: "^[a-z][a-z0-9-]{2,30}$"
+        patternHelp: "3-31 lowercase letters, digits or -"
+        required: true
+        showIf: var.public
+        showAfterDeploy: true

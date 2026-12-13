@@ -1,0 +1,44 @@
+# Example: Helm engine with a small public chart (podinfo). The chart is used
+# unchanged; KubeBound renders only this extra values file.
+apiVersion: kubebound.io/v1
+kind: Template
+metadata:
+  name: podinfo
+  displayName: podinfo (Helm demo)
+  tags: [helm, web, demo]
+spec:
+  engine: helm
+  namespace:
+    name: ${{ var.namespace }}
+    create: true
+    podSecurity: restricted
+  helm:
+    repo: https://stefanprodan.github.io/podinfo
+    chart: podinfo
+    version: 6.7.1
+    releaseName: demo
+    values: |
+      replicaCount: ${{ var.replicas }}
+      ui:
+        message: ${{ var.message | quote }}
+        color: ${{ var.color | quote }}
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+      # Pod Security "restricted". OpenShift (restricted-v2) assigns its own user ID; the image's user is
+      # named ("app"), so elsewhere its numeric ID is given.
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+        seccompProfile: { type: RuntimeDefault }
+        ${{ if not cluster.openshift }}
+        runAsUser: 100
+        ${{ end }}
+      ${{ if var.metrics }}
+      serviceMonitor:
+        enabled: false
+      podAnnotations:
+        prometheus.io/scrape: "true"
+      ${{ end }}

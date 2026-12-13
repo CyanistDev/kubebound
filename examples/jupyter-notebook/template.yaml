@@ -1,0 +1,92 @@
+# Example: Jupyter notebook with optional GPU, a random namespace and a generated token.
+# Shows: random namespace, optional line (var.gpu?), if/else, inline random, quote filter.
+apiVersion: kubebound.io/v1
+kind: Template
+metadata:
+  name: jupyter-notebook
+  displayName: Jupyter Notebook
+  tags: [notebook, gpu]
+spec:
+  engine: manifests
+  namespace:
+    name: ${{ var.namespace }}
+    create: true
+    podSecurity: restricted
+  files:
+    - name: secret.yaml
+      content: |
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: notebook-token
+        stringData:
+          token: ${{ var.token | quote }}
+    - name: pvc.yaml
+      content: |
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        metadata:
+          name: notebook-home
+        spec:
+          accessModes: [ReadWriteOnce]
+          ${{ if isset(var.storageClass) }}
+          storageClassName: ${{ var.storageClass }}
+          ${{ end }}
+          resources:
+            requests:
+              storage: ${{ var.diskSize }}
+    - name: deployment.yaml
+      content: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: notebook
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: notebook }
+          template:
+            metadata:
+              labels: { app: notebook }
+            spec:
+              # The home volume must be writable for the notebook user (uid 1000, group "users" = 100).
+              securityContext:
+                runAsNonRoot: true
+                seccompProfile: { type: RuntimeDefault }
+                fsGroupChangePolicy: OnRootMismatch
+                # OpenShift (restricted-v2) assigns its own user and group IDs; fixed IDs only elsewhere.
+                ${{ if not cluster.openshift }}
+                fsGroup: 100
+                ${{ end }}
+              containers:
+                - name: notebook
+                  image: ${{ var.image }}
+                  securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+                  args: ["start-notebook.py", "--IdentityProvider.token=$(JUPYTER_TOKEN)"]
+                  env:
+                    - name: JUPYTER_TOKEN
+                      valueFrom: { secretKeyRef: { name: notebook-token, key: token } }
+                    - name: KUBEBOUND_SESSION
+                      value: ${{ random.hex(8) }}
+                  resources:
+                    requests:
+                      cpu: ${{ var.cpu | quote }}
+                      memory: ${{ var.ram }}
+                    limits:
+                      memory: ${{ var.ram }}
+                      ${{ var.gpu? }}
+                  volumeMounts:
+                    - { name: home, mountPath: /home/jovyan }
+              volumes:
+                - name: home
+                  persistentVolumeClaim: { claimName: notebook-home }
+    - name: service.yaml
+      content: |
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: notebook
+        spec:
+          selector: { app: notebook }
+          ports:
+            - { port: 80, targetPort: 8888 }

@@ -1,0 +1,43 @@
+apiVersion: kubebound.io/v1
+kind: CatalogItem
+metadata:
+  name: redis
+  displayName: Redis
+  description: Redis with a generated password; optionally kept on a volume.
+spec:
+  template: { name: redis, version: 1 }
+  icon: "🧰"
+  category: Databases
+  form:
+    fields:
+      - variable: namespace
+        kind: random
+        random: { charset: lower-alnum, length: 5, prefix: redis-, unique: namespace }
+      - variable: password
+        kind: random
+        random: { charset: alnum, length: 24 }
+        showAfterDeploy: true
+        sensitive: true
+        label: Password
+      - variable: memory
+        kind: dropdown
+        label: Memory
+        default: 256Mi
+        options:
+          - { label: "256 MB", value: 256Mi }
+          - { label: "1 GB", value: 1Gi }
+      - variable: persistent
+        kind: toggle
+        label: Keep data on a volume
+        default: false
+      - variable: diskSize
+        kind: dropdown
+        label: Disk
+        default: 1Gi
+        showIf: var.persistent
+        options:
+          - { label: "1 GB", value: 1Gi }
+          - { label: "10 GB", value: 10Gi }
+    outputs:
+      - label: Connection (inside the cluster)
+        value: redis://redis.${{ app.namespace }}.svc:6379

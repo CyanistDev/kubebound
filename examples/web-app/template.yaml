@@ -1,0 +1,82 @@
+# Example: simple web app (Deployment + Service + optional Ingress + ConfigMap).
+# Shows: toggle with if, number field, list loop (for), optional env vars.
+apiVersion: kubebound.io/v1
+kind: Template
+metadata:
+  name: web-app
+  displayName: Web application
+  tags: [web]
+spec:
+  engine: manifests
+  namespace:
+    name: ${{ var.namespace }}
+    create: true
+    podSecurity: restricted
+  files:
+    - name: configmap.yaml
+      content: |
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: web-config
+        data:
+          APP_NAME: ${{ app.name | quote }}
+          OWNER: ${{ user.name | quote }}
+          ${{ if isset(var.features) }}
+          FEATURES: ${{ var.features | join(",") | quote }}
+          ${{ end }}
+    - name: deployment.yaml
+      content: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: web
+        spec:
+          replicas: ${{ var.replicas }}
+          selector:
+            matchLabels: { app: web }
+          template:
+            metadata:
+              labels: { app: web }
+            spec:
+              securityContext:
+                runAsNonRoot: true
+                seccompProfile: { type: RuntimeDefault }
+              containers:
+                - name: web
+                  image: ${{ var.image }}
+                  securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+                  envFrom:
+                    - configMapRef: { name: web-config }
+                  ports:
+                    ${{ for port in var.ports }}
+                    - containerPort: ${{ port }}
+                    ${{ end }}
+    - name: service.yaml
+      content: |
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: web
+        spec:
+          selector: { app: web }
+          ports:
+            ${{ for port in var.ports }}
+            - { name: p${{ port }}, port: ${{ port }}, targetPort: ${{ port }} }
+            ${{ end }}
+        ${{ if var.public }}
+        ---
+        apiVersion: networking.k8s.io/v1
+        kind: Ingress
+        metadata:
+          name: web
+        spec:
+          ingressClassName: nginx
+          rules:
+            - host: ${{ var.hostname }}.apps.example.com
+              http:
+                paths:
+                  - path: /
+                    pathType: Prefix
+                    backend: { service: { name: web, port: { number: 8080 } } }
+        ${{ end }}

@@ -1,0 +1,45 @@
+# The in-app documentation (Docs in the menu). Order here = order in the page list.
+# audience: everyone (every signed-in user) | authors (template / catalog-item creators and admins) | admins.
+# A page may link only to pages of the same or a wider audience (checked by docs/guide_test.go).
+groups:
+  - title: Getting started
+    pages:
+      - { slug: introduction, title: What KubeBound is, file: start/introduction.md, audience: everyone }
+      - { slug: first-app, title: Your first app, file: start/first-app.md, audience: everyone }
+  - title: Using apps
+    pages:
+      - { slug: deploy, title: Catalog and deploy, file: apps/deploy.md, audience: everyone }
+      - { slug: my-apps, title: My apps, file: apps/my-apps.md, audience: everyone }
+      - { slug: storage, title: Storage, file: apps/storage.md, audience: everyone }
+      - { slug: approvals, title: Approvals, file: apps/approvals.md, audience: everyone }
+      - { slug: limits, title: Quotas and lifetime, file: apps/limits.md, audience: everyone }
+      - { slug: ai-assistant, title: AI assistant, file: apps/ai-assistant.md, audience: everyone }
+      - { slug: api, title: API keys and the API, file: apps/api.md, audience: everyone }
+  - title: Building the catalog
+    pages:
+      - { slug: building, title: How the catalog is built, file: build/building.md, audience: authors }
+      - { slug: templates, title: Writing templates, file: build/templates.md, audience: authors }
+      - { slug: placeholders, title: Placeholder language, file: build/placeholders.md, audience: authors }
+      - { slug: form-creator, title: Catalog items and forms, file: build/form-creator.md, audience: authors }
+      - { slug: item-settings, title: Catalog item settings, file: build/item-settings.md, audience: authors }
+      - { slug: helm, title: Helm templates, file: build/helm.md, audience: authors }
+      - { slug: examples, title: Examples, file: build/examples.md, audience: admins }
+      - { slug: charsets, title: Charsets, file: build/charsets.md, audience: admins }
+      - { slug: gitops, title: Templates from Git, file: build/gitops.md, audience: admins }
+  - title: Administration
+    pages:
+      - { slug: users-and-roles, title: "Users, roles and groups", file: admin/users-and-roles.md, audience: admins }
+      - { slug: login, title: Login methods, file: admin/login.md, audience: admins }
+      - { slug: quotas, title: Quotas, file: admin/quotas.md, audience: admins }
+      - { slug: lifecycle, title: Lifecycle rules, file: admin/lifecycle.md, audience: admins }
+      - { slug: clusters, title: Clusters and app URLs, file: admin/clusters.md, audience: admins }
+      - { slug: settings, title: Settings and the audit log, file: admin/settings.md, audience: admins }
+      - { slug: backup, title: Backup and restore, file: admin/backup.md, audience: admins }
+  - title: Running KubeBound
+    pages:
+      - { slug: install, title: Install, file: operate/install.md, audience: admins }
+      - { slug: air-gapped, title: Air-gapped install, file: operate/air-gapped.md, audience: admins }
+      - { slug: upgrades, title: Upgrades, file: operate/upgrades.md, audience: admins }
+      - { slug: postgresql, title: Move to PostgreSQL, file: operate/postgresql.md, audience: admins }
+      - { slug: configuration, title: All settings, file: operate/configuration.md, audience: admins }
+      - { slug: troubleshooting, title: Troubleshooting, file: operate/troubleshooting.md, audience: admins }

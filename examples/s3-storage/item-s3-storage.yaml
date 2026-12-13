@@ -1,0 +1,40 @@
+apiVersion: kubebound.io/v1
+kind: CatalogItem
+metadata:
+  name: s3-storage
+  displayName: S3 object storage
+  description: Object storage with an S3 API and a web console (RustFS); keys are generated for you.
+spec:
+  template: { name: s3-storage, version: 1 }
+  icon: "🪣"
+  category: Storage
+  # The web console gets <namespace>.<cluster app domain> (Settings → App URLs).
+  publicUrl: { service: s3, port: 9001 }
+  form:
+    fields:
+      - variable: namespace
+        kind: random
+        random: { charset: lower-alnum, length: 5, prefix: s3-, unique: namespace }
+      - variable: accessKey
+        kind: random
+        random: { charset: lower-alnum, length: 12 }
+        showAfterDeploy: true
+        label: Access key (user)
+      - variable: secretKey
+        kind: random
+        random: { charset: alnum, length: 32 }
+        showAfterDeploy: true
+        sensitive: true
+        label: Secret key (password)
+      - variable: diskSize
+        kind: dropdown
+        label: Storage
+        default: 10Gi
+        options:
+          - { label: "10 GB", value: 10Gi }
+          - { label: "100 GB", value: 100Gi }
+    outputs:
+      - label: Console
+        value: ${{ app.url }}
+      - label: S3 endpoint (inside the cluster)
+        value: http://s3.${{ app.namespace }}.svc:9000

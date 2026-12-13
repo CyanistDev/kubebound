@@ -1,0 +1,72 @@
+# Example: VS Code in the browser (code-server) with a home volume.
+# Shows: generated password, public URL, sizes as dropdowns.
+apiVersion: kubebound.io/v1
+kind: Template
+metadata:
+  name: code-server
+  displayName: VS Code (code-server)
+  description: VS Code in the browser with a persistent home folder.
+  tags: [ide, development]
+spec:
+  engine: manifests
+  namespace: { name: "${{ var.namespace }}", create: true, podSecurity: restricted }
+  files:
+    - name: secret.yaml
+      content: |
+        apiVersion: v1
+        kind: Secret
+        metadata: { name: code-server-auth }
+        stringData:
+          PASSWORD: ${{ var.password | quote }}
+    - name: pvc.yaml
+      content: |
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        metadata: { name: home }
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: ${{ var.diskSize }} } }
+    - name: deployment.yaml
+      content: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: code-server }
+        spec:
+          replicas: 1
+          strategy: { type: Recreate }
+          selector: { matchLabels: { app: code-server } }
+          template:
+            metadata: { labels: { app: code-server } }
+            spec:
+              securityContext:
+                runAsNonRoot: true
+                seccompProfile: { type: RuntimeDefault }
+                # OpenShift (restricted-v2) assigns its own user and group IDs; fixed IDs only elsewhere.
+                ${{ if not cluster.openshift }}
+                fsGroup: 1000
+                ${{ end }}
+              containers:
+                - name: code-server
+                  image: codercom/code-server:4.99.4
+                  args: ["--bind-addr", "0.0.0.0:8080", "--auth", "password", "/home/coder/project"]
+                  envFrom: [{ secretRef: { name: code-server-auth } }]
+                  # Under a user ID without a passwd entry (OpenShift) HOME would be "/".
+                  env: [{ name: HOME, value: /home/coder }]
+                  ports: [{ containerPort: 8080 }]
+                  readinessProbe: { httpGet: { path: /healthz, port: 8080 }, periodSeconds: 5 }
+                  resources:
+                    requests: { cpu: ${{ var.cpu | quote }}, memory: ${{ var.memory }} }
+                    limits: { memory: ${{ var.memory }} }
+                  securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+                  volumeMounts: [{ name: home, mountPath: /home/coder }]
+              volumes:
+                - name: home
+                  persistentVolumeClaim: { claimName: home }
+    - name: service.yaml
+      content: |
+        apiVersion: v1
+        kind: Service
+        metadata: { name: code-server }
+        spec:
+          selector: { app: code-server }
+          ports: [{ port: 80, targetPort: 8080 }]

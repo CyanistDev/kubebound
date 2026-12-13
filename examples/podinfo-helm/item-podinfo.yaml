@@ -1,0 +1,42 @@
+apiVersion: kubebound.io/v1
+kind: CatalogItem
+metadata:
+  name: podinfo
+  displayName: podinfo demo
+  description: Small web app from a Helm chart.
+spec:
+  icon: "ℹ️"
+  category: Web
+  template: { name: podinfo, version: 1 }
+  clusters: [local]
+  form:
+    fields:
+      - variable: namespace
+        kind: random
+        random: { length: 5, prefix: podinfo-, unique: namespace }
+        showAfterDeploy: true
+        label: Namespace
+      - variable: replicas
+        kind: dropdown
+        label: Copies
+        default: "1"
+        options:
+          - { label: "1 copy", value: "1" }
+          - { label: "2 copies", value: "2" }
+      - variable: message
+        kind: text
+        label: Greeting shown on the page
+        default: Hello from KubeBound
+        pattern: "^[A-Za-z0-9 .,!-]{1,60}$"
+        patternHelp: "1-60 letters, digits, spaces and . , ! -"
+      - variable: color
+        kind: radio
+        label: Color
+        default: "#34577c"
+        options:
+          - { label: "Blue", value: "#34577c" }
+          - { label: "Green", value: "#2f7d32" }
+      - variable: metrics
+        kind: toggle
+        label: Allow Prometheus scraping
+        default: false

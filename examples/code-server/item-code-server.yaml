@@ -1,0 +1,47 @@
+apiVersion: kubebound.io/v1
+kind: CatalogItem
+metadata:
+  name: code-server
+  displayName: VS Code in the browser
+  description: A personal VS Code (code-server) with a persistent home folder.
+spec:
+  template: { name: code-server, version: 1 }
+  icon: "💻"
+  category: Development
+  publicUrl: { service: code-server, port: 80 }
+  ttl: { default: 14d, max: 60d, onExpiry: disable }
+  form:
+    fields:
+      - variable: namespace
+        kind: random
+        random: { charset: lower-alnum, length: 5, prefix: code-, unique: namespace }
+      - variable: password
+        kind: random
+        random: { charset: alnum, length: 20 }
+        showAfterDeploy: true
+        sensitive: true
+        label: Password
+      - variable: cpu
+        kind: radio
+        label: CPU
+        default: "1"
+        options:
+          - { label: "1 core", value: "1" }
+          - { label: "2 cores", value: "2" }
+      - variable: memory
+        kind: dropdown
+        label: Memory
+        default: 2Gi
+        options:
+          - { label: "2 GB", value: 2Gi }
+          - { label: "4 GB", value: 4Gi }
+      - variable: diskSize
+        kind: dropdown
+        label: Home folder
+        default: 5Gi
+        options:
+          - { label: "5 GB", value: 5Gi }
+          - { label: "20 GB", value: 20Gi }
+    outputs:
+      - label: Open VS Code
+        value: ${{ app.url }}

@@ -1,0 +1,54 @@
+# Example: run any container image, optionally reachable through a public URL.
+# Shows: free-text image (with a pattern), number field, textarea with nindent for env vars.
+apiVersion: kubebound.io/v1
+kind: Template
+metadata:
+  name: container
+  displayName: Generic container
+  description: Runs an image of your choice with a Service on one port.
+  tags: [generic]
+spec:
+  engine: manifests
+  namespace: { name: "${{ var.namespace }}", create: true, podSecurity: restricted }
+  files:
+    - name: configmap.yaml
+      content: |
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: { name: app-env }
+        data:
+          APP_URL: ${{ app.url | quote }}
+          ${{ if isset(var.env) }}
+          ${{ var.env | nindent(2) }}
+          ${{ end }}
+    - name: deployment.yaml
+      content: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: app }
+        spec:
+          replicas: ${{ var.replicas }}
+          selector: { matchLabels: { app: app } }
+          template:
+            metadata: { labels: { app: app } }
+            spec:
+              securityContext:
+                runAsNonRoot: true
+                seccompProfile: { type: RuntimeDefault }
+              containers:
+                - name: app
+                  image: ${{ var.image }}
+                  envFrom: [{ configMapRef: { name: app-env } }]
+                  ports: [{ containerPort: ${{ var.port }} }]
+                  resources:
+                    requests: { cpu: 50m, memory: ${{ var.memory }} }
+                    limits: { memory: ${{ var.memory }} }
+                  securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+    - name: service.yaml
+      content: |
+        apiVersion: v1
+        kind: Service
+        metadata: { name: app }
+        spec:
+          selector: { app: app }
+          ports: [{ port: 80, targetPort: ${{ var.port }} }]

@@ -1,0 +1,6 @@
+KubeBound is licensed under the PolyForm Noncommercial License 1.0.0 (LICENSE in this folder).
+
+It includes the third-party software listed below; each part keeps its own license, printed with it.
+The image's Alpine Linux packages (bash, busybox, coreutils, curl, musl, ca-certificates, tzdata and their
+libraries) are separate programs under their own licenses; their sources: https://gitlab.alpinelinux.org/alpine/aports
+

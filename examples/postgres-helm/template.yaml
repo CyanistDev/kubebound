@@ -1,0 +1,51 @@
+# Example: Helm engine. The chart is used unchanged; KubeBound only renders
+# this extra values file and layers it on top of the chart's own values.yaml.
+apiVersion: kubebound.io/v1
+kind: Template
+metadata:
+  name: postgres
+  displayName: PostgreSQL (Helm)
+  tags: [database, helm]
+spec:
+  engine: helm
+  namespace:
+    name: ${{ var.namespace }}
+    create: true
+    podSecurity: restricted
+  helm:
+    repo: oci://registry-1.docker.io/bitnamicharts
+    chart: postgresql
+    version: 16.7.4
+    values: |
+      # Bitnami moved its free images to "bitnamilegacy" (2025); the chart must be told to accept them.
+      global:
+        security:
+          allowInsecureImages: true
+        # The chart's defaults meet Pod Security "restricted"; on OpenShift it must leave out its fixed IDs
+        # ("auto" cannot tell here: KubeBound renders the chart itself).
+        ${{ if cluster.openshift }}
+        compatibility:
+          openshift:
+            adaptSecurityContext: force
+        ${{ end }}
+      image:
+        repository: bitnamilegacy/postgresql
+      auth:
+        database: ${{ var.database | quote }}
+        username: app
+        password: ${{ var.password | quote }}
+        postgresPassword: ${{ random.password(24) | quote }}
+      primary:
+        persistence:
+          size: ${{ var.diskSize }}
+        resources:
+          requests:
+            memory: ${{ var.ram }}
+          limits:
+            memory: ${{ var.ram }}
+      ${{ if var.metrics }}
+      metrics:
+        enabled: true
+        image:
+          repository: bitnamilegacy/postgres-exporter
+      ${{ end }}

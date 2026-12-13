@@ -1,0 +1,78 @@
+# Example: S3-compatible object storage (RustFS, MinIO-compatible) with a web console.
+# Shows: generated access keys, two service ports, public URL for the console.
+apiVersion: kubebound.io/v1
+kind: Template
+metadata:
+  name: s3-storage
+  displayName: S3 object storage
+  description: S3-compatible object storage (RustFS) with a web console.
+  tags: [storage, s3]
+spec:
+  engine: manifests
+  namespace: { name: "${{ var.namespace }}", create: true, podSecurity: restricted }
+  files:
+    - name: secret.yaml
+      content: |
+        apiVersion: v1
+        kind: Secret
+        metadata: { name: s3-auth }
+        stringData:
+          RUSTFS_ACCESS_KEY: ${{ var.accessKey | quote }}
+          RUSTFS_SECRET_KEY: ${{ var.secretKey | quote }}
+    - name: pvc.yaml
+      content: |
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        metadata: { name: s3-data }
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: ${{ var.diskSize }} } }
+    - name: deployment.yaml
+      content: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: s3 }
+        spec:
+          replicas: 1
+          strategy: { type: Recreate }
+          selector: { matchLabels: { app: s3 } }
+          template:
+            metadata: { labels: { app: s3 } }
+            spec:
+              securityContext:
+                runAsNonRoot: true
+                seccompProfile: { type: RuntimeDefault }
+                # OpenShift (restricted-v2) assigns its own user and group IDs; fixed IDs only elsewhere.
+                ${{ if not cluster.openshift }}
+                runAsUser: 10001
+                fsGroup: 10001
+                ${{ end }}
+              containers:
+                - name: rustfs
+                  image: rustfs/rustfs:1.0.4
+                  args: ["/data"]
+                  envFrom: [{ secretRef: { name: s3-auth } }]
+                  env:
+                    - { name: RUSTFS_ADDRESS, value: ":9000" }
+                    - { name: RUSTFS_CONSOLE_ENABLE, value: "true" }
+                    - { name: RUSTFS_CONSOLE_ADDRESS, value: ":9001" }
+                  ports: [{ containerPort: 9000 }, { containerPort: 9001 }]
+                  readinessProbe: { tcpSocket: { port: 9000 }, periodSeconds: 5 }
+                  resources:
+                    requests: { cpu: 100m, memory: 256Mi }
+                    limits: { memory: 1Gi }
+                  securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+                  volumeMounts: [{ name: data, mountPath: /data }]
+              volumes:
+                - name: data
+                  persistentVolumeClaim: { claimName: s3-data }
+    - name: service.yaml
+      content: |
+        apiVersion: v1
+        kind: Service
+        metadata: { name: s3 }
+        spec:
+          selector: { app: s3 }
+          ports:
+            - { name: s3, port: 9000, targetPort: 9000 }
+            - { name: console, port: 9001, targetPort: 9001 }

@@ -1,0 +1,52 @@
+apiVersion: kubebound.io/v1
+kind: CatalogItem
+metadata:
+  name: container
+  displayName: Run a container image
+  description: Any image with one port, a public URL and optional environment variables.
+spec:
+  template: { name: container, version: 1 }
+  icon: "📦"
+  category: General
+  publicUrl: { service: app, port: 80 }
+  form:
+    fields:
+      - variable: namespace
+        kind: random
+        random: { charset: lower-alnum, length: 5, prefix: app-, unique: namespace }
+      - variable: image
+        kind: text
+        label: Image
+        help: An image that runs as a non-root user with a numeric ID (e.g. USER 101), such as nginxinc/nginx-unprivileged.
+        default: nginxinc/nginx-unprivileged:1.27-alpine
+        required: true
+        pattern: "^[a-z0-9][a-z0-9._/:@-]{1,250}$"
+        patternHelp: an image name like registry/name:tag
+      - variable: port
+        kind: number
+        label: Container port
+        default: 8080
+        min: 1
+        max: 65535
+      - variable: replicas
+        kind: number
+        label: Copies
+        default: 1
+        min: 1
+        max: 3
+      - variable: memory
+        kind: dropdown
+        label: Memory
+        default: 256Mi
+        options:
+          - { label: "256 MB", value: 256Mi }
+          - { label: "1 GB", value: 1Gi }
+      - variable: env
+        kind: textarea
+        label: Environment variables
+        help: "one per line, as YAML: KEY: \"value\""
+        pattern: '^([A-Z_][A-Z0-9_]*: "[^"\n]*"\n?)*$'
+        patternHelp: 'one per line: KEY: "value" (upper-case key, quoted value)'
+    outputs:
+      - label: URL
+        value: ${{ app.url }}
